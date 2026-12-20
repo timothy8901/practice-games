@@ -503,6 +503,16 @@
             :root { --key-h: 40px; --head-h: 15px; }
             .footer-note, #over-stats { display: none; }
         }
+        @media (max-height: 600px) and (max-width: 639px) {
+            :root { --tile-min: 12px; --tile-gap: 2px; }
+        }
+        @media (max-height: 510px) and (max-width: 639px) {
+            :root { --key-h: 38px; }
+        }
+        @media (max-height: 480px) and (max-width: 639px) {
+            :root { --key-h: 36px; --tile-min: 11px; }
+            .krow { margin-bottom: 4px; }
+        }
         @media (max-height: 400px) {
             :root { --key-h: 32px; }
         }
@@ -514,6 +524,48 @@
                 grid-template-columns: repeat(4, minmax(0, 1fr));
                 min-height: var(--quad-min);
             }
+        }
+
+        /* ===================== THE ARCADE'S BADGE ===================== */
+        /* On the Pixel Pigeon arcade, the host's badge floats over the bottom right corner of the page.
+           Where it would cover the keys, watchArcadeBadge() sets one of these classes and the sizes they use. */
+        /* Upright screens: the score and buttons move into the strip beside the badge, so the keys end above it */
+        html.badge-strip .wrap { padding-bottom: 0; }
+        html.badge-strip header {
+            order: 1;
+            justify-content: flex-start;
+            height: calc(var(--badge-height) + var(--badge-below));
+            margin: 6px var(--badge-room) 0 0;
+            padding: 0 0 var(--badge-below); /* on the header, so it still counts when a tiny screen has to scroll */
+        }
+        html.badge-strip .title { display: none; }
+        @media (max-width: 479px) {
+            html.badge-strip header { gap: 6px; }
+            html.badge-strip .stats { flex: 1 1 0; height: 100%; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+            html.badge-strip .stat {
+                display: flex;
+                flex-direction: row-reverse;
+                align-items: center;
+                justify-content: space-between;
+                gap: 3px;
+                padding: 0 6px;
+                border-radius: 8px;
+            }
+            html.badge-strip .stat .num { font-size: .95rem; }
+            html.badge-strip .stat .lbl { font-size: .52rem; letter-spacing: .02em; }
+            html.badge-strip #stat-solved, html.badge-strip #stat-avg { display: none; }
+            html.badge-strip .header-actions { flex-direction: column; gap: 4px; }
+            html.badge-strip .icon-btn { width: 34px; height: 24px; border-radius: 8px; font-size: .9rem; }
+        }
+        @media (max-width: 345px) {
+            html.badge-strip .header-actions { display: none; }
+        }
+        /* Sideways phones and wide screens: the keyboard moves left of the badge */
+        html.badge-beside #keyboard, html.badge-beside #game-over, html.badge-beside .footer-note {
+            width: calc(100% - var(--badge-room));
+            max-width: 560px;
+            margin-left: auto;
+            margin-right: var(--badge-room);
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -708,6 +760,7 @@
 
         // ===================== INIT =====================
         function init() {
+            watchArcadeBadge();
             loadTheme();
             loadWordlist();
             loadStats();
@@ -1248,6 +1301,45 @@
                     el.classList.add('pulse');
                 });
             }
+        }
+
+        // ===================== THE ARCADE'S BADGE =====================
+        // The Pixel Pigeon arcade shows this game in a frame, and its host floats a "Made with Floot" badge over the
+        // bottom right corner of that page. Where the badge would cover the keys, the layout makes room for it.
+        // Anywhere else, this does nothing.
+        function watchArcadeBadge() {
+            try {
+                if (window.parent === window) return;
+                const arcade = window.parent.document; // not readable if another site is showing the game
+                makeRoomForBadge(arcade);
+                window.addEventListener('resize', () => makeRoomForBadge(arcade));
+                // The badge has an x that takes it off the page
+                new MutationObserver(() => makeRoomForBadge(arcade)).observe(arcade.body, { childList: true });
+            } catch (e) { /* ignore */ }
+        }
+
+        function makeRoomForBadge(arcade) {
+            const root = document.documentElement;
+            const badge = arcade.getElementById('__Floot-madewithFloot');
+            const frame = window.frameElement;
+            let mode = '';
+            if (badge && frame) {
+                const b = badge.getBoundingClientRect();
+                const f = frame.getBoundingClientRect();
+                const wrap = document.querySelector('.wrap').getBoundingClientRect();
+                const side = 10, gap = 8; // .wrap's side padding, and the space to leave beside the badge
+                const badgeLeft = b.left - f.left;
+                const keysRight = wrap.left + wrap.width / 2 + Math.min(560, wrap.width - 2 * side) / 2;
+                if (b.width > 0 && badgeLeft - gap < keysRight) {
+                    const oneRow = window.matchMedia('(min-width: 900px), (min-width: 640px) and (max-height: 500px)').matches;
+                    mode = oneRow ? 'badge-beside' : 'badge-strip';
+                    root.style.setProperty('--badge-room', (wrap.right - side - badgeLeft + gap) + 'px');
+                    root.style.setProperty('--badge-height', b.height + 'px');
+                    root.style.setProperty('--badge-below', Math.max(0, f.bottom - b.bottom) + 'px');
+                }
+            }
+            root.classList.toggle('badge-strip', mode === 'badge-strip');
+            root.classList.toggle('badge-beside', mode === 'badge-beside');
         }
 
         // ===================== THEME =====================
